@@ -27,6 +27,7 @@ class ReportGenerator:
         self._print_overall(diagnosis)
         self._print_fonts(diagnosis)
         self._print_extraction_tests(diagnosis)
+        self._print_library_recommendation(diagnosis)  # 追加
         self._print_problems(diagnosis)
         self._print_recommendation(diagnosis)
     
@@ -150,7 +151,104 @@ class ReportGenerator:
             if test.kangxi_examples:
                 chars = ', '.join(test.kangxi_examples)
                 self.console.print(f"  [dim]{test.extractor_name} 康熙部首例:[/dim] {chars}")
-    
+
+    def _print_library_recommendation(self, diagnosis: PDFDiagnosis):
+        """ライブラリ推奨を出力"""
+        if not diagnosis.extraction_tests:
+            return
+
+        # 成功したテストのみを対象
+        successful_tests = [t for t in diagnosis.extraction_tests if t.success]
+        if not successful_tests:
+            return
+
+        # 問題なしのライブラリを探す
+        clean_tests = [
+            t for t in successful_tests
+            if t.cid_count == 0 and t.kangxi_count == 0 and t.replacement_char_count == 0
+        ]
+
+        # 問題ありのライブラリ
+        problematic_tests = [
+            t for t in successful_tests
+            if t.cid_count > 0 or t.kangxi_count > 0 or t.replacement_char_count > 0
+        ]
+
+        self.console.print()
+
+        if clean_tests:
+            # 問題なしのライブラリがある場合
+            best = clean_tests[0]
+            self.console.print(Panel(
+                self._build_recommendation_text(best, problematic_tests),
+                title="[bold cyan]ライブラリ選択ガイド[/bold cyan]",
+                border_style="cyan",
+            ))
+        elif problematic_tests:
+            # すべてのライブラリに問題がある場合
+            # 最も問題が少ないものを選ぶ
+            best = min(
+                problematic_tests,
+                key=lambda t: (t.cid_count, t.kangxi_count, t.replacement_char_count)
+            )
+            self.console.print(Panel(
+                self._build_all_problematic_text(best, problematic_tests),
+                title="[bold yellow]ライブラリ選択ガイド[/bold yellow]",
+                border_style="yellow",
+            ))
+
+    def _build_recommendation_text(self, best: ExtractionTest, problematic: list[ExtractionTest]) -> str:
+        """推奨テキストを構築（問題なしライブラリがある場合）"""
+        lines = [
+            f"[bold green]推奨: {best.extractor_name}[/bold green]",
+            f"  CID残存なし、正常にテキスト抽出可能です。",
+            "",
+        ]
+
+        if problematic:
+            lines.append("[dim]他のライブラリを使用する場合:[/dim]")
+            for test in problematic:
+                issues = []
+                if test.cid_count > 0:
+                    issues.append(f"CID残存 {test.cid_count}個")
+                if test.kangxi_count > 0:
+                    issues.append(f"康熙部首 {test.kangxi_count}個")
+                if test.replacement_char_count > 0:
+                    issues.append(f"U+FFFD {test.replacement_char_count}個")
+
+                issue_str = "、".join(issues)
+                lines.append(f"  [yellow]{test.extractor_name}[/yellow]: {issue_str} → 後処理が必要")
+
+        return "\n".join(lines)
+
+    def _build_all_problematic_text(self, best: ExtractionTest, all_tests: list[ExtractionTest]) -> str:
+        """推奨テキストを構築（すべて問題ありの場合）"""
+        lines = [
+            f"[bold yellow]比較的良好: {best.extractor_name}[/bold yellow]",
+            "",
+            "[dim]すべてのライブラリで問題が検出されました:[/dim]",
+        ]
+
+        for test in all_tests:
+            issues = []
+            if test.cid_count > 0:
+                issues.append(f"CID残存 {test.cid_count}個")
+            if test.kangxi_count > 0:
+                issues.append(f"康熙部首 {test.kangxi_count}個")
+            if test.replacement_char_count > 0:
+                issues.append(f"U+FFFD {test.replacement_char_count}個")
+
+            issue_str = "、".join(issues) if issues else "問題なし"
+            marker = "[green]★[/green] " if test == best else "  "
+            lines.append(f"{marker}[cyan]{test.extractor_name}[/cyan]: {issue_str}")
+
+        lines.extend([
+            "",
+            "[dim]対処法: CID→Unicode変換、NFKC正規化、またはVLM OCRを検討[/dim]",
+        ])
+
+        return "\n".join(lines)
+
     def _print_problems(self, diagnosis: PDFDiagnosis):
         """検出された問題リスト出力"""
         if not diagnosis.problems:
