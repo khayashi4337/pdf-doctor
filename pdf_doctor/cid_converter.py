@@ -2,6 +2,7 @@
 CID→Unicode変換モジュール
 
 Adobe-Japan1 CMapを使用してCID番号をUnicode文字に変換する。
+DynaFont独自CID（数字）およびPUA文字の変換にも対応。
 """
 
 from __future__ import annotations
@@ -16,6 +17,14 @@ class CIDConverter:
 
     # CID残存パターン: (cid:12345)
     CID_PATTERN = re.compile(r'\(cid:(\d+)\)')
+
+    # DynaFont独自CID→数字マッピング（官報PDFで使用）
+    # DFHSMinchoRPro6N-W3, DFHSGothicRPro6N-W5 フォント
+    DYNAFONT_DIGIT_CID_BASE = 25504  # CID 25504 = '0', 25513 = '9'
+
+    # PUA（Private Use Area）→数字マッピング
+    # PyMuPDFがDynaFont CIDを変換した結果
+    PUA_DIGIT_BASE = 0xE88A  # U+E88A = '0', U+E893 = '9'
 
     def __init__(self):
         self._cid_to_unicode: dict[int, str] = {}
@@ -91,7 +100,16 @@ class CIDConverter:
         """CID番号をUnicode文字に変換"""
         if not self._loaded:
             self.load_cmap()
-        return self._cid_to_unicode.get(cid)
+
+        # 1. 標準CMapで変換を試みる
+        if cid in self._cid_to_unicode:
+            return self._cid_to_unicode[cid]
+
+        # 2. DynaFont数字CID (25504-25513 → '0'-'9')
+        if self.DYNAFONT_DIGIT_CID_BASE <= cid <= self.DYNAFONT_DIGIT_CID_BASE + 9:
+            return str(cid - self.DYNAFONT_DIGIT_CID_BASE)
+
+        return None
 
     def convert_text(self, text: str) -> str:
         """テキスト中の(cid:XXXXX)をUnicode文字に変換"""
@@ -100,13 +118,30 @@ class CIDConverter:
 
         def replace_cid(match: re.Match) -> str:
             cid = int(match.group(1))
-            unicode_char = self._cid_to_unicode.get(cid)
+            unicode_char = self.convert_cid(cid)
             if unicode_char:
                 return unicode_char
             # 変換できない場合は元のまま
             return match.group(0)
 
-        return self.CID_PATTERN.sub(replace_cid, text)
+        # 1. CID文字列を変換
+        result = self.CID_PATTERN.sub(replace_cid, text)
+
+        # 2. PUA文字を数字に変換
+        result = self.convert_pua_digits(result)
+
+        return result
+
+    def convert_pua_digits(self, text: str) -> str:
+        """PUA文字（U+E88A-U+E893）を数字に変換"""
+        result = []
+        for char in text:
+            code = ord(char)
+            if self.PUA_DIGIT_BASE <= code <= self.PUA_DIGIT_BASE + 9:
+                result.append(str(code - self.PUA_DIGIT_BASE))
+            else:
+                result.append(char)
+        return ''.join(result)
 
     def get_unconverted_cids(self, text: str) -> list[int]:
         """変換できなかったCID番号のリストを取得"""
@@ -116,7 +151,7 @@ class CIDConverter:
         unconverted = []
         for match in self.CID_PATTERN.finditer(text):
             cid = int(match.group(1))
-            if cid not in self._cid_to_unicode:
+            if self.convert_cid(cid) is None:
                 unconverted.append(cid)
         return list(set(unconverted))
 
