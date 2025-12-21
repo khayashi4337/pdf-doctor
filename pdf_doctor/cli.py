@@ -14,6 +14,7 @@ from rich.console import Console
 
 from .diagnosis import PDFDoctor
 from .report import print_diagnosis
+from .extractor import TextExtractor
 
 
 def main():
@@ -47,7 +48,20 @@ def main():
         action="version",
         version="%(prog)s 0.1.0",
     )
-    
+
+    parser.add_argument(
+        "-e", "--extract",
+        action="store_true",
+        help="テキストを抽出して出力（後処理適用）",
+    )
+
+    parser.add_argument(
+        "--extractor",
+        choices=["auto", "pymupdf", "pdfplumber", "pdfminer"],
+        default="auto",
+        help="抽出ライブラリを指定（デフォルト: auto）",
+    )
+
     args = parser.parse_args()
     
     console = Console()
@@ -59,7 +73,31 @@ def main():
     
     if not args.pdf_file.suffix.lower() == ".pdf":
         console.print(f"[yellow]警告: PDFファイルではない可能性があります: {args.pdf_file}[/yellow]")
-    
+
+    # 抽出モード
+    if args.extract:
+        try:
+            extractor = TextExtractor(args.pdf_file)
+            result = extractor.extract(extractor=args.extractor)
+
+            # テキスト出力
+            print(result.text)
+
+            # 統計をstderrに出力
+            import sys
+            if result.cid_converted > 0 or result.cid_remaining > 0:
+                print(f"\n--- 抽出統計 ---", file=sys.stderr)
+                print(f"CID変換成功: {result.cid_converted}", file=sys.stderr)
+                print(f"CID残存: {result.cid_remaining}", file=sys.stderr)
+                if result.unconverted_cids:
+                    print(f"変換不可CID: {result.unconverted_cids}", file=sys.stderr)
+
+            sys.exit(0 if result.cid_remaining == 0 else 1)
+
+        except Exception as e:
+            console.print(f"[red]抽出エラー: {e}[/red]")
+            sys.exit(1)
+
     try:
         # 診断実行
         doctor = PDFDoctor(args.pdf_file)

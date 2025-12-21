@@ -14,6 +14,8 @@ from .diagnosis import (
     ExtractionTest,
 )
 from .report import print_diagnosis, ReportGenerator
+from .cid_converter import CIDConverter, convert_cid_text, get_converter
+from .extractor import TextExtractor, ExtractionResult, extract_text
 
 __version__ = "0.1.0"
 __all__ = [
@@ -26,4 +28,10 @@ __all__ = [
     "ExtractionTest",
     "print_diagnosis",
     "ReportGenerator",
+    "CIDConverter",
+    "convert_cid_text",
+    "get_converter",
+    "TextExtractor",
+    "ExtractionResult",
+    "extract_text",
 ]
