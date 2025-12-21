@@ -200,39 +200,38 @@ class ReportGenerator:
     def _build_recommendation_text(self, best: ExtractionTest, problematic: list[ExtractionTest]) -> str:
         """推奨テキストを構築（問題なしライブラリがある場合）"""
         lines = [
-            f"[bold green]推奨: {best.extractor_name}[/bold green]",
-            f"  CID残存なし、正常にテキスト抽出可能です。",
+            f"[bold green]{best.extractor_name} を使用してください[/bold green]",
+            f"  → このPDFからテキストを正常に抽出できます",
             "",
         ]
 
         if problematic:
-            lines.append("[dim]他のライブラリを使用する場合:[/dim]")
+            lines.append("[dim]他のライブラリでは後処理が必要です:[/dim]")
             for test in problematic:
                 issues = []
                 if test.cid_count > 0:
-                    issues.append(f"CID残存 {test.cid_count}個")
+                    issues.append(f"CID {test.cid_count}個")
                 if test.kangxi_count > 0:
                     issues.append(f"康熙部首 {test.kangxi_count}個")
                 if test.replacement_char_count > 0:
                     issues.append(f"U+FFFD {test.replacement_char_count}個")
 
                 issue_str = "、".join(issues)
-                lines.append(f"  [yellow]{test.extractor_name}[/yellow]: {issue_str} → 後処理が必要")
+                lines.append(f"  [yellow]{test.extractor_name}[/yellow]: {issue_str} → 変換処理が必要")
 
         return "\n".join(lines)
 
     def _build_all_problematic_text(self, best: ExtractionTest, all_tests: list[ExtractionTest]) -> str:
         """推奨テキストを構築（すべて問題ありの場合）"""
         lines = [
-            f"[bold yellow]比較的良好: {best.extractor_name}[/bold yellow]",
+            "[bold yellow]どのライブラリでも後処理が必要です[/bold yellow]",
             "",
-            "[dim]すべてのライブラリで問題が検出されました:[/dim]",
         ]
 
         for test in all_tests:
             issues = []
             if test.cid_count > 0:
-                issues.append(f"CID残存 {test.cid_count}個")
+                issues.append(f"CID {test.cid_count}個")
             if test.kangxi_count > 0:
                 issues.append(f"康熙部首 {test.kangxi_count}個")
             if test.replacement_char_count > 0:
@@ -244,7 +243,12 @@ class ReportGenerator:
 
         lines.extend([
             "",
-            "[dim]対処法: CID→Unicode変換、NFKC正規化、またはVLM OCRを検討[/dim]",
+            f"[green]★[/green] {best.extractor_name} が比較的良好",
+            "",
+            "[dim]テキスト抽出後に以下の対処が必要:[/dim]",
+            "  - CID残存 → cmap-resources で Unicode変換",
+            "  - 康熙部首 → unicodedata.normalize('NFKC', text)",
+            "  - 上記で解決しない場合 → VLM (Claude Vision等) でOCR",
         ])
 
         return "\n".join(lines)
