@@ -26,6 +26,13 @@ class CIDConverter:
     # PyMuPDFがDynaFont CIDを変換した結果
     PUA_DIGIT_BASE = 0xE88A  # U+E88A = '0', U+E893 = '9'
 
+    # DynaFont特殊文字マッピング（官報PDF固有）
+    DYNAFONT_SPECIAL_CID = {
+        25165: '▷',  # 目次マーカー（右向き白三角）
+        25524: '㈠',  # 括弧付き漢数字「一」
+        25525: '㈡',  # 括弧付き漢数字「二」
+    }
+
     def __init__(self):
         self._cid_to_unicode: dict[int, str] = {}
         self._loaded = False
@@ -108,6 +115,10 @@ class CIDConverter:
         # 2. DynaFont数字CID (25504-25513 → '0'-'9')
         if self.DYNAFONT_DIGIT_CID_BASE <= cid <= self.DYNAFONT_DIGIT_CID_BASE + 9:
             return str(cid - self.DYNAFONT_DIGIT_CID_BASE)
+
+        # 3. DynaFont特殊文字（▷, ㈠, ㈡など）
+        if cid in self.DYNAFONT_SPECIAL_CID:
+            return self.DYNAFONT_SPECIAL_CID[cid]
 
         return None
 
