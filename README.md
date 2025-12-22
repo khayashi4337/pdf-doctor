@@ -157,6 +157,86 @@ ToUnicode CMapの n-to-1 マッピング問題です。
    pdf-fix-tuc input.pdf output.pdf
    ```
 
+## 縦書きテキスト抽出
+
+官報などの縦書きPDFから、正しい読み順でテキストを抽出できます。
+
+```python
+from pdf_doctor import extract_vertical_text, VerticalTextExtractor
+
+# シンプルな使い方
+text = extract_vertical_text("gazette.pdf")
+print(text)
+
+# 構造化データとして取得
+result = extract_vertical_text("gazette.pdf", output_format="structured")
+print(f"Header: {result.header}")
+for section_name, content in result.sections:
+    print(f"\n=== {section_name} ===")
+    print(content)
+
+# 詳細な制御
+with VerticalTextExtractor("gazette.pdf") as extractor:
+    page = extractor.extract_page(
+        page_num=0,
+        header_y=60,   # ヘッダー領域の下端
+        mid_y=430,     # 上部/下部の境界
+    )
+    print(page.header)
+```
+
+### 縦書き抽出の特徴
+
+- PyMuPDFのブロック検出を使用
+- 右から左、上から下の読み順で自動連結
+- DynaFont独自CID（数字、特殊文字）を自動変換
+- PUA誤変換文字の自動修正
+
+## CID変換
+
+`(cid:XXXXX)` 形式のテキストやPUA文字をUnicodeに変換します。
+
+```python
+from pdf_doctor import convert_cid_text
+
+# DynaFont CID変換
+text = "令和(cid:25507)年(cid:25505)(cid:25506)月"
+converted = convert_cid_text(text)
+print(converted)  # "令和7年12月"
+```
+
+### 対応CIDマッピング
+
+| CID範囲 | 変換先 | 説明 |
+|---------|--------|------|
+| 25504-25513 | 0-9 | DynaFont数字 |
+| 25165 | ▷ | 目次マーカー |
+| 25524-25525 | ㈠㈡ | 括弧付き漢数字 |
+| U+E88A-U+E893 | 0-9 | PUA数字（PyMuPDF） |
+
+## プロジェクト構成
+
+```
+pdf_doctor/
+├── __init__.py           # パッケージエクスポート
+├── cli.py                # コマンドラインインターフェース
+├── diagnosis.py          # PDF診断ロジック
+├── report.py             # レポート生成
+├── cid_converter.py      # CID/PUA→Unicode変換
+├── extractor.py          # テキスト抽出（自動選択）
+├── vertical_extractor.py # 縦書きテキスト抽出
+└── data/
+    └── Adobe-Japan1-UCS2.cmap
+```
+
+## ドキュメント
+
+詳細な技術情報は `docs/` フォルダを参照:
+
+- `01_kanpo_structure.md` - 官報PDFの構造分析
+- `02_cid_mapping.md` - CIDマッピングの詳細
+- `03_high_cid_analysis.md` - DynaFont独自CIDの解析結果
+
 ## 関連ツール
 
 - [pdf-fix-tuc](https://github.com/trueroad/pdf-fix-tuc) - ToUnicode CMap修正

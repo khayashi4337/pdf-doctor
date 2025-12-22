@@ -16,9 +16,16 @@ from .diagnosis import (
 from .report import print_diagnosis, ReportGenerator
 from .cid_converter import CIDConverter, convert_cid_text, get_converter
 from .extractor import TextExtractor, ExtractionResult, extract_text
+from .vertical_extractor import (
+    VerticalTextExtractor,
+    TextBlock,
+    ExtractedPage,
+    extract_vertical_text,
+)
 
 __version__ = "0.1.0"
 __all__ = [
+    # Diagnosis
     "PDFDoctor",
     "PDFDiagnosis",
     "DiagnosisLevel",
@@ -26,12 +33,20 @@ __all__ = [
     "FontInfo",
     "Problem",
     "ExtractionTest",
+    # Report
     "print_diagnosis",
     "ReportGenerator",
+    # CID Converter
     "CIDConverter",
     "convert_cid_text",
     "get_converter",
+    # Text Extractor
     "TextExtractor",
     "ExtractionResult",
     "extract_text",
+    # Vertical Text Extractor
+    "VerticalTextExtractor",
+    "TextBlock",
+    "ExtractedPage",
+    "extract_vertical_text",
 ]
