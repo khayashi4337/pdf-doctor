@@ -245,6 +245,10 @@ pdf_doctor/
 - `02_pymupdf_investigation.md` - PyMuPDFでの抽出の調査
 - `03_high_cid_analysis.md` - DynaFont独自CIDの解析結果
 
+## セキュリティ
+
+信用できない PDF を診断しても安全なように、PDF から来た文字（フォント名、抽出したテキストなど）は、表示の前に制御文字を取り除き、Rich の書式として解釈されないようにしています（`pdf_doctor/terminal_safety.py`）。ページ数やファイルの大きさの上限はないので、非常に大きな PDF では時間とメモリを多く使います。
+
 ## 関連ツール
 
 - [pdf-fix-tuc](https://github.com/trueroad/pdf-fix-tuc) - ToUnicode CMap修正
@@ -256,3 +260,5 @@ pdf_doctor/
 [MIT License](LICENSE)
 
 `pdf_doctor/data/Adobe-Japan1-UCS2.cmap` は Adobe の [cmap-resources](https://github.com/adobe-type-tools/cmap-resources) のファイルで、BSD-3-Clause ライセンスです（ライセンスの文はファイルの先頭にあります）。
+
+依存しているライブラリのうち [PyMuPDF](https://github.com/pymupdf/PyMuPDF) は AGPL-3.0（または Artifex の商用ライセンス）です。pdf-doctor を PyMuPDF と組み合わせて配布したり、ネットワーク越しのサービスとして提供したりする場合は、AGPL-3.0 の条件に従ってください。

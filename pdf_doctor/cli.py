@@ -15,6 +15,7 @@ from rich.console import Console
 from .diagnosis import PDFDoctor
 from .report import print_diagnosis
 from .extractor import TextExtractor
+from .terminal_safety import markup_safe, strip_control_characters
 
 
 def main():
@@ -68,11 +69,11 @@ def main():
     
     # ファイル存在チェック
     if not args.pdf_file.exists():
-        console.print(f"[red]エラー: ファイルが見つかりません: {args.pdf_file}[/red]")
+        console.print(f"[red]エラー: ファイルが見つかりません: {markup_safe(args.pdf_file)}[/red]")
         sys.exit(1)
     
     if not args.pdf_file.suffix.lower() == ".pdf":
-        console.print(f"[yellow]警告: PDFファイルではない可能性があります: {args.pdf_file}[/yellow]")
+        console.print(f"[yellow]警告: PDFファイルではない可能性があります: {markup_safe(args.pdf_file)}[/yellow]")
 
     # 抽出モード
     if args.extract:
@@ -81,7 +82,7 @@ def main():
             result = extractor.extract(extractor=args.extractor)
 
             # テキスト出力
-            print(result.text)
+            print(strip_control_characters(result.text))
 
             # 統計をstderrに出力
             if result.cid_converted > 0 or result.cid_remaining > 0:
@@ -94,7 +95,7 @@ def main():
             sys.exit(0 if result.cid_remaining == 0 else 1)
 
         except Exception as e:
-            console.print(f"[red]抽出エラー: {e}[/red]")
+            console.print(f"[red]抽出エラー: {markup_safe(e)}[/red]")
             sys.exit(1)
 
     try:
@@ -120,11 +121,11 @@ def main():
         elif args.quiet:
             # 簡易出力
             level = diagnosis.overall_level
-            console.print(f"{level.icon} {level.label}: {args.pdf_file.name}")
+            console.print(f"{level.icon} {level.label}: {markup_safe(args.pdf_file.name)}")
             
             if diagnosis.problems:
                 for problem in diagnosis.problems[:3]:
-                    console.print(f"  - {problem.description}")
+                    console.print(f"  - {markup_safe(problem.description)}")
         
         else:
             # フル出力
@@ -139,7 +140,7 @@ def main():
             sys.exit(0)
     
     except Exception as e:
-        console.print(f"[red]エラー: {e}[/red]")
+        console.print(f"[red]エラー: {markup_safe(e)}[/red]")
         sys.exit(1)
 
 

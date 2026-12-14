@@ -12,6 +12,7 @@ from rich.table import Table
 from rich.text import Text
 from rich import box
 
+from .terminal_safety import markup_safe, strip_control_characters
 from .diagnosis import PDFDiagnosis, DiagnosisLevel, ProblemType, FontInfo, ExtractionTest
 
 
@@ -35,7 +36,7 @@ class ReportGenerator:
         """ヘッダー出力"""
         self.console.print()
         self.console.print(Panel(
-            f"[bold blue]{diagnosis.filepath.name}[/bold blue]\n"
+            f"[bold blue]{markup_safe(diagnosis.filepath.name)}[/bold blue]\n"
             f"ページ数: {diagnosis.page_count}",
             title="📋 PDF Doctor 診断レポート",
             border_style="blue",
@@ -91,11 +92,11 @@ class ReportGenerator:
                 name_style = "yellow"
             
             table.add_row(
-                Text(font.name, style=name_style),
-                font.font_type,
+                Text(strip_control_characters(font.name), style=name_style),
+                Text(strip_control_characters(str(font.font_type))),
                 embedded_icon,
                 tounicode_icon,
-                font.encoding or "-",
+                Text(strip_control_characters(font.encoding or "-")),
             )
         
         self.console.print(table)
@@ -147,10 +148,10 @@ class ReportGenerator:
         # CID/康熙部首の例を表示
         for test in diagnosis.extraction_tests:
             if test.cid_examples:
-                self.console.print(f"  [dim]{test.extractor_name} CID例:[/dim] {', '.join(test.cid_examples)}")
+                self.console.print(f"  [dim]{test.extractor_name} CID例:[/dim] {markup_safe(', '.join(test.cid_examples))}")
             if test.kangxi_examples:
                 chars = ', '.join(test.kangxi_examples)
-                self.console.print(f"  [dim]{test.extractor_name} 康熙部首例:[/dim] {chars}")
+                self.console.print(f"  [dim]{test.extractor_name} 康熙部首例:[/dim] {markup_safe(chars)}")
 
     def _print_library_recommendation(self, diagnosis: PDFDiagnosis):
         """ライブラリ推奨を出力"""
@@ -277,13 +278,13 @@ class ReportGenerator:
                 DiagnosisLevel.OK: "green",
             }[problem.level]
             
-            self.console.print(f"  [{style}]{problem.level.icon}[/{style}] {problem.description}")
+            self.console.print(f"  [{style}]{problem.level.icon}[/{style}] {markup_safe(problem.description)}")
             
             if problem.font_name:
-                self.console.print(f"     [dim]フォント: {problem.font_name}[/dim]")
+                self.console.print(f"     [dim]フォント: {markup_safe(problem.font_name)}[/dim]")
             
             if problem.details:
-                self.console.print(f"     [dim]{problem.details}[/dim]")
+                self.console.print(f"     [dim]{markup_safe(problem.details)}[/dim]")
     
     def _print_recommendation(self, diagnosis: PDFDiagnosis):
         """推奨アクション出力"""
