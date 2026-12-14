@@ -20,8 +20,3 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-------------------------------------------------------------------------------
-pdf_doctor/data/Adobe-Japan1-UCS2.cmap is from Adobe's cmap-resources
-(https://github.com/adobe-type-tools/cmap-resources) and is distributed under
-its own BSD-3-Clause license, which is kept in the header of that file:
-Copyright 1990-2015 Adobe Systems Incorporated. All rights reserved.
