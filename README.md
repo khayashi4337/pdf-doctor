@@ -14,14 +14,16 @@ PDF Doctor はこれらの問題を事前に診断し、適切な対処法を提
 
 ## インストール
 
+PyPI にはまだ公開していません。GitHub から入れてください（Python 3.9 以上）。
+
 ```bash
-pip install pdf-doctor
+pip install git+https://github.com/khayashi4337/pdf-doctor.git
 ```
 
 または開発版：
 
 ```bash
-git clone https://github.com/your-username/pdf-doctor.git
+git clone https://github.com/khayashi4337/pdf-doctor.git
 cd pdf-doctor
 pip install -e .
 ```
@@ -39,6 +41,12 @@ pdf-doctor -q document.pdf
 
 # JSON出力
 pdf-doctor --json document.pdf
+
+# テキストを抽出して出力（CID変換などの後処理つき）
+pdf-doctor -e document.pdf
+
+# 抽出に使うライブラリを指定（auto / pymupdf / pdfplumber / pdfminer）
+pdf-doctor -e --extractor pymupdf document.pdf
 ```
 
 ### Pythonから使用
@@ -200,7 +208,7 @@ with VerticalTextExtractor("gazette.pdf") as extractor:
 from pdf_doctor import convert_cid_text
 
 # DynaFont CID変換
-text = "令和(cid:25507)年(cid:25505)(cid:25506)月"
+text = "令和(cid:25511)年(cid:25505)(cid:25506)月"
 converted = convert_cid_text(text)
 print(converted)  # "令和7年12月"
 ```
@@ -233,8 +241,8 @@ pdf_doctor/
 
 詳細な技術情報は `docs/` フォルダを参照:
 
-- `01_kanpo_structure.md` - 官報PDFの構造分析
-- `02_cid_mapping.md` - CIDマッピングの詳細
+- `01_fisrt_dialog.md` - 最初の調査の記録
+- `02_pymupdf_investigation.md` - PyMuPDFでの抽出の調査
 - `03_high_cid_analysis.md` - DynaFont独自CIDの解析結果
 
 ## 関連ツール
@@ -245,4 +253,6 @@ pdf_doctor/
 
 ## ライセンス
 
-MIT License
+[MIT License](LICENSE)
+
+`pdf_doctor/data/Adobe-Japan1-UCS2.cmap` は Adobe の [cmap-resources](https://github.com/adobe-type-tools/cmap-resources) のファイルで、BSD-3-Clause ライセンスです（ライセンスの文はファイルの先頭にあります）。
