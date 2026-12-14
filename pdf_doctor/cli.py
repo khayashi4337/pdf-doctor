@@ -84,7 +84,6 @@ def main():
             print(result.text)
 
             # 統計をstderrに出力
-            import sys
             if result.cid_converted > 0 or result.cid_remaining > 0:
                 print(f"\n--- 抽出統計 ---", file=sys.stderr)
                 print(f"CID変換成功: {result.cid_converted}", file=sys.stderr)
