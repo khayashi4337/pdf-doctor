@@ -198,7 +198,7 @@ with VerticalTextExtractor("gazette.pdf") as extractor:
 - PyMuPDFのブロック検出を使用
 - 右から左、上から下の読み順で自動連結
 - DynaFont独自CID（数字、特殊文字）を自動変換
-- PUA誤変換文字の自動修正
+- 化けた文字（範囲外の CID）の掃除。「推」「採」など、同じ字の本物の漢字は残す
 
 ## CID変換
 
