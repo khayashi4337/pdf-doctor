@@ -24,6 +24,8 @@ class TextBlock:
     x1: float
     y1: float
     text: str
+    # 化けた文字を掃除したテキスト。text には掃除の前の文字を残す。
+    cleaned_text: str = ""
 
     @property
     def cx(self) -> float:
@@ -60,7 +62,13 @@ class VerticalTextExtractor:
     DEFAULT_HEADER_Y = 60
     DEFAULT_MID_Y = 430
 
-    # PyMuPDFが誤変換するPUA文字のマッピング
+    # 化けた文字の掃除の表（化けた文字 → 置きかえる文字）
+    #
+    # 官報の DynaFont と罫線フォントは、Adobe-Japan1 の範囲外の CID を使い、ToUnicode も持たない。
+    # PyMuPDF は Unicode が分からないとき、CID の番号をそのまま文字コードにして返す
+    # （TEXT_CID_FOR_UNKNOWN_UNICODE）。たとえば CID 25524（㈠）は U+63B4 の「掴」になる。
+    # どの字も本物の漢字としても出てくるので、字だけで決めず、
+    # _clean_unmapped_characters() で化けたと確かめた文字にだけ使う。
     PUA_CLEANUP = {
         '掠': '',  # ページ番号記号
         '掣': '',
@@ -122,7 +130,7 @@ class VerticalTextExtractor:
 
         # ヘッダー（横書き - 左から右）
         header_blocks.sort(key=lambda b: b.x0)
-        header_text = ' '.join(b.text for b in header_blocks)
+        header_text = ' '.join(b.cleaned_text for b in header_blocks)
         header_text = self._cleanup_text(header_text)
 
         # セクション構築
@@ -132,7 +140,7 @@ class VerticalTextExtractor:
         if upper_blocks:
             upper_blocks.sort(key=lambda b: -b.cx)
             upper_text = '\n'.join(
-                b.text for b in upper_blocks if len(b.text.strip()) > 2
+                b.cleaned_text for b in upper_blocks if len(b.text.strip()) > 2
             )
             upper_text = self._cleanup_text(upper_text)
             sections.append(('目次・告示一覧', upper_text))
@@ -141,7 +149,7 @@ class VerticalTextExtractor:
         if lower_blocks:
             lower_blocks.sort(key=lambda b: (-b.cx, b.cy))
             lower_text = '\n'.join(
-                b.text for b in lower_blocks if len(b.text.strip()) > 2
+                b.cleaned_text for b in lower_blocks if len(b.text.strip()) > 2
             )
             lower_text = self._cleanup_text(lower_text)
             sections.append(('本文', lower_text))
@@ -182,8 +190,10 @@ class VerticalTextExtractor:
     def _extract_blocks(self, page: fitz.Page) -> list[TextBlock]:
         """ページからテキストブロックを抽出"""
         blocks = []
+        page_blocks = page.get_text('blocks')
+        unmapped_blocks = self._get_blocks_without_cid_fallback(page, page_blocks)
 
-        for block in page.get_text('blocks'):
+        for block, unmapped_block in zip(page_blocks, unmapped_blocks):
             x0, y0, x1, y1, text, block_no, block_type = block
 
             # テキストブロックのみ
@@ -191,23 +201,68 @@ class VerticalTextExtractor:
                 continue
 
             # テキスト処理
-            text = text.replace('\n', '')
-            text = self.converter.convert_pua_digits(text)
+            # 1文字ずつ見比べるので、文字数が変わりうる処理より先に掃除する
+            cleaned_text = self._clean_unmapped_characters(text, unmapped_block[4])
+            text = self.converter.convert_pua_digits(text.replace('\n', ''))
+            cleaned_text = self.converter.convert_pua_digits(cleaned_text.replace('\n', ''))
 
             if text.strip():
                 blocks.append(TextBlock(
                     x0=x0, y0=y0, x1=x1, y1=y1,
                     text=text,
+                    cleaned_text=cleaned_text,
                 ))
 
         return blocks
 
-    def _cleanup_text(self, text: str) -> str:
-        """テキストのクリーンアップ"""
-        # PUA誤変換文字を修正
-        for wrong, correct in self.PUA_CLEANUP.items():
-            text = text.replace(wrong, correct)
+    def _get_blocks_without_cid_fallback(self, page: fitz.Page, page_blocks: list) -> list:
+        """
+        Unicode が分からない文字を U+FFFD のままにして、ブロックを読み直す
 
+        Args:
+            page: 読むページ
+            page_blocks: 既定の設定で読んだブロック
+
+        Returns:
+            list: page_blocks と同じ並びのブロック。読み直しが要らないときや、
+                見比べられないとき（ブロックの数が合わない、PyMuPDF が古くて
+                このフラグが無い）は page_blocks をそのまま返す
+                （化けた証拠が無いことになり、何も掃除されない）
+        """
+        # 表の字が1つも無いページでは、2回目の読み取りを省く
+        if not any(wrong in block[4] for block in page_blocks for wrong in self.PUA_CLEANUP):
+            return page_blocks
+
+        # PyMuPDF 1.23 の初めの版には、このフラグが無い
+        cid_fallback_flag = getattr(fitz, 'TEXT_CID_FOR_UNKNOWN_UNICODE', None)
+        if cid_fallback_flag is None:
+            return page_blocks
+
+        flags = fitz.TEXTFLAGS_BLOCKS & ~cid_fallback_flag
+        unmapped_blocks = page.get_text('blocks', flags=flags)
+        return unmapped_blocks if len(unmapped_blocks) == len(page_blocks) else page_blocks
+
+    def _clean_unmapped_characters(self, text: str, unmapped_text: str) -> str:
+        """
+        化けた文字だけを PUA_CLEANUP で置きかえる
+
+        Args:
+            text: 既定の設定で読んだテキスト（分からない文字は CID の番号の文字になる）
+            unmapped_text: 同じ場所を、分からない文字を U+FFFD のままにして読んだテキスト
+
+        Returns:
+            str: 掃除したテキスト。文字数が合わず見比べられないときは text のまま
+                （化けた字が残るほうが、本物の漢字を消すより害が小さいため）
+        """
+        if len(text) != len(unmapped_text):
+            return text
+        return ''.join(
+            self.PUA_CLEANUP.get(char, char) if unmapped_char == '\ufffd' else char
+            for char, unmapped_char in zip(text, unmapped_text)
+        )
+
+    def _cleanup_text(self, text: str) -> str:
+        """空白と空行を整理する（化けた文字の掃除は、ブロックを読むときに済ませてある）"""
         # 連続する空白を整理
         import re
         text = re.sub(r'[ 　]+', ' ', text)
